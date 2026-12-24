@@ -42,7 +42,7 @@ Known limitations:
 - EMSCAD is historical (2012–2014), and scam tactics and hiring channels change. The benchmark is not a validation on current listings.
 - The dataset has relatively few fraud examples. A random split can still be easier than a time-based or source-separated evaluation; near-duplicate records may remain after exact-text deduplication.
 - The UI accepts one description field. For the closest match to training, paste the full posting, not only a short summary.
-- `ml_confidence` is the classifier's estimated fraud probability on historical training data; real-world confidence can shift with newer postings.
+- `ml_confidence` is the classifier's 0–100 fraud score. Because training uses class-balanced weights and no probability calibration, it is not a calibrated real-world probability; use it as a relative model signal.
 - The displayed authenticity score also includes heuristic penalties, so its value is not the same metric as the held-out classifier accuracy.
 - Always independently verify the employer, domain, and any request for money or personal information.
 
