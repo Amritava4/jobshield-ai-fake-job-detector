@@ -11,7 +11,12 @@ class RiskLevel(StrEnum):
 
 class JobAnalysisRequest(BaseModel):
     title: str = Field(..., min_length=2, max_length=180)
-    description: str = Field(..., min_length=20, max_length=12000)
+    description: str = Field(
+        ...,
+        min_length=20,
+        max_length=12000,
+        description="Paste the complete job posting, including requirements and benefits when available.",
+    )
     company: str | None = Field(default=None, max_length=180)
     email: str | None = Field(default=None, max_length=254)
     location: str | None = Field(default=None, max_length=180)

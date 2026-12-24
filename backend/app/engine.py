@@ -26,7 +26,7 @@ def analyze_job(payload: JobAnalysisRequest) -> JobAnalysisResponse:
 def build_analysis_text(payload: JobAnalysisRequest) -> str:
     return " ".join(
         value
-        for value in (payload.title, payload.description, payload.company, payload.email, payload.location)
+        for value in (payload.title, payload.description, payload.location)
         if value
     )
 
