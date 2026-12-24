@@ -1,0 +1,35 @@
+{
+  "model": "TF-IDF word unigrams/bigrams + balanced Logistic Regression",
+  "dataset": "Employment Scam Aegean Dataset (EMSCAD)",
+  "dataset_url": "https://raw.githubusercontent.com/DATALEAD-AFRICA/Employment-Scam/c1860039132873487eb27c27f43095d96d2dcb16/Employment%20Scam%20Aegean%20Dataset.zip",
+  "source_rows": 17880,
+  "deduplicated_rows": 17536,
+  "deduplicated_legitimate_rows": 16697,
+  "deduplicated_fraud_rows": 839,
+  "input_columns": [
+    "title",
+    "description",
+    "requirements",
+    "benefits",
+    "location"
+  ],
+  "decision_threshold": 0.5,
+  "evaluation": {
+    "split": "60% train / 20% validation / 20% test, stratified, seed 2026",
+    "threshold": 0.5,
+    "test_rows": 3508,
+    "test_fraud_rows": 168,
+    "accuracy": 0.9834663625997719,
+    "balanced_accuracy": 0.9065226689478186,
+    "fraud_precision": 0.8313253012048193,
+    "fraud_recall": 0.8214285714285714,
+    "fraud_f1": 0.8263473053892215,
+    "roc_auc": 0.9721485600228116,
+    "confusion_matrix_tn_fp_fn_tp": [
+      3312,
+      28,
+      30,
+      138
+    ]
+  }
+}
