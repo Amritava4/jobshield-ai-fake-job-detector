@@ -7,44 +7,81 @@ Live demo: https://jobshield-ai-fake-job-detector.vercel.app
 - Health: https://jobshield-ai-api-7jir.onrender.com/health
 - API docs: https://jobshield-ai-api-7jir.onrender.com/docs
 
-JobShield AI combines deterministic fraud indicators with TF-IDF and Logistic Regression to return an authenticity score, risk tier, flags, an explanation, and ML fraud confidence. Treat results as screening signals, not proof that a posting is genuine or fraudulent.
+JobShield AI screens job postings with deterministic fraud indicators and a TF-IDF plus Logistic Regression classifier. It returns an authenticity score, risk tier, warning flags, explanation, and estimated ML fraud probability. Treat these as review signals, not proof that a job is genuine or fraudulent.
 
 ## Architecture
 
-- `frontend/`: Vite, React, TypeScript, Tailwind CSS
-- `backend/`: FastAPI, Pydantic, scikit-learn, and joblib
-- `backend/app/rules.py`: rule-based fraud indicators
-- `backend/app/ml.py`: TF-IDF and Logistic Regression inference
-- `backend/app/engine.py`: hybrid scoring and explanations
-- `backend/artifacts/`: checked-in `vectorizer.pkl` and `model.pkl`
+- `frontend/`: Vite, React, TypeScript, and Tailwind CSS, deployed on Vercel.
+- `backend/`: FastAPI and scikit-learn, deployed on Render.
+- `backend/app/rules.py`: deterministic checks for payment requests, suspicious contact methods, personal email domains, and related wording.
+- `backend/app/ml.py`: loads the trained TF-IDF and Logistic Regression artifacts. Startup inference fails clearly if the artifacts are missing; there is no synthetic-model fallback.
+- `backend/app/engine.py`: combines the model estimate with the rule results.
+- `backend/artifacts/`: the production vectorizer, classifier, and training/evaluation metadata.
 
-The frontend calls `POST /analyze` on the live backend. Render free instances can sleep when idle; the first request may take 50 seconds or more. The frontend allows up to 90 seconds per attempt and retries a network or startup timeout once.
+Paste the full job description into the description field, including requirements and benefits when available. Those are the text fields represented in training. The company email and contact checks remain rule-based.
 
-## Model limitation
+## Model and benchmark
 
-The checked-in TF-IDF vectorizer and Logistic Regression artifacts load with the configured scikit-learn 1.8.0 dependency. They were produced by `backend/scripts/train_artifacts.py` from the small synthetic bootstrap examples in `backend/app/ml.py`. This is a demo pipeline, not a model validated on a representative labeled dataset. No accuracy or production performance claim is made. The deterministic rules also use simple text patterns and can miss or misclassify postings.
+The old synthetic bootstrap model has been replaced with a model trained on the Employment Scam Aegean Dataset (EMSCAD), a public set of 17,880 real job ads from 2012–2014. It contains 17,014 legitimate and 866 fraudulent postings. The source archive is available from [DATALEAD-AFRICA/Employment-Scam](https://github.com/DATALEAD-AFRICA/Employment-Scam).
 
-## API
+For evaluation, exact duplicate text records were removed before splitting. The held-out split used 60% training, 20% validation, and 20% test, stratified by label, with seed `2026`. The model used title, description, requirements, benefits, and location text, a word unigram/bigram TF-IDF vectorizer, and balanced Logistic Regression. At the fixed 0.5 probability threshold, the test set measured:
 
-`POST /analyze` accepts JSON with required `title` and `description`, and optional `company`, `email`, and `location`. The response includes `score`, `risk`, `flags`, `explanation`, `ml_confidence`, and `heuristic_penalty`. `GET /health` reports service health.
+| Metric | Held-out test result |
+| --- | ---: |
+| Accuracy | 98.35% |
+| Balanced accuracy | 90.65% |
+| Fraud precision | 83.13% |
+| Fraud recall | 82.14% |
+| Fraud F1 | 82.63% |
+| ROC AUC | 97.21% |
 
-Example request:
+The test confusion matrix was 3,312 true negatives, 28 false positives, 30 false negatives, and 138 true positives. These are offline results on this dataset and split, not a promise of current real-world performance. The high accuracy must be read alongside the fraud precision and recall because the source dataset is strongly imbalanced.
 
-```json
-{
-  "title": "Remote assistant",
-  "description": "Easy money guaranteed income, no interview. Pay a registration fee.",
-  "company": "Bright Careers",
-  "email": "brightcareers@gmail.com",
-  "location": "Remote"
-}
+Known limitations:
+
+- EMSCAD is historical (2012–2014), and scam tactics and hiring channels change. The benchmark is not a validation on current listings.
+- The dataset has relatively few fraud examples. A random split can still be easier than a time-based or source-separated evaluation; near-duplicate records may remain after exact-text deduplication.
+- The UI accepts one description field. For the closest match to training, paste the full posting, not only a short summary.
+- `ml_confidence` is the classifier's estimated fraud probability on historical training data; real-world confidence can shift with newer postings.
+- The displayed authenticity score also includes heuristic penalties, so its value is not the same metric as the held-out classifier accuracy.
+- Always independently verify the employer, domain, and any request for money or personal information.
+
+## Local development
+
+Run the backend from `backend/`:
+
+```bash
+python -m pip install -r requirements.txt
+pytest
+uvicorn app.main:app --reload
 ```
+
+Run the frontend from `frontend/`:
+
+```bash
+npm install
+npm run dev
+```
+
+The frontend uses `http://localhost:8000` by default. Set `VITE_API_BASE_URL` to change the API origin.
+
+## Retraining
+
+Download and extract `DataSet.csv` from the [EMSCAD source archive](https://github.com/DATALEAD-AFRICA/Employment-Scam). Keep the dataset outside the repository, then run from `backend/`:
+
+```bash
+python scripts/train_artifacts.py --dataset /path/to/DataSet.csv
+```
+
+The script reproduces the deduplication and held-out evaluation, then trains the final artifacts on all unambiguous deduplicated records. It writes `vectorizer.pkl`, `model.pkl`, and `model_metadata.json` under `backend/artifacts/`. The dataset itself is not included in this repository.
 
 ## Deployment
 
-1. Import the existing GitHub repository in Vercel and set the project root to `frontend`.
-2. Set `VITE_API_BASE_URL` to `https://jobshield-ai-api-7jir.onrender.com` for Production and Preview, then deploy.
-3. Deploy `backend/render.yaml` as a Render Blueprint. It sets `rootDir: backend`, installs `requirements.txt`, starts Uvicorn, and checks `/health`.
-4. Set Render `CORS_ORIGINS` to `https://jobshield-ai-fake-job-detector.vercel.app` and save/redeploy.
+The existing public services are the URLs at the top of this page.
 
-For local development, run the backend from `backend/` with `python -m pip install -r requirements.txt` and `uvicorn app.main:app --reload`. The frontend runs from `frontend/` with `npm install` and `npm run dev`; its default API URL is `http://localhost:8000`.
+- Vercel serves the `frontend/` project. `VITE_API_BASE_URL` is set to `https://jobshield-ai-api-7jir.onrender.com`.
+- Render uses `backend/render.yaml`, installs `backend/requirements.txt`, starts Uvicorn, and checks `/health`.
+- Render's free service can sleep while idle. The first request may take a minute to wake; the frontend has a longer timeout and one retry.
+- Render `CORS_ORIGINS` includes `https://jobshield-ai-fake-job-detector.vercel.app`.
+
+The analysis API is `POST /analyze`; health is `GET /health`.
